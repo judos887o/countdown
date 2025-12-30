@@ -1,0 +1,178 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local LP = Players.LocalPlayer
+
+local instantLeave = false
+
+-- GUI erstellen
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CountdownGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LP:WaitForChild("PlayerGui")
+
+-- Container für alles
+local container = Instance.new("Frame")
+container.Size = UDim2.new(0, 420, 0, 50)
+container.Position = UDim2.new(0.5, -210, 0, 10)
+container.BackgroundTransparency = 1
+container.Parent = screenGui
+
+-- Countdown Button (links)
+local countdownBtn = Instance.new("TextButton")
+countdownBtn.Size = UDim2.new(0, 150, 0, 50)
+countdownBtn.Position = UDim2.new(0, 0, 0, 0)
+countdownBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+countdownBtn.BackgroundTransparency = 0.3
+countdownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+countdownBtn.TextScaled = true
+countdownBtn.Font = Enum.Font.GothamBold
+countdownBtn.Text = "⏱️ ..."
+countdownBtn.Parent = container
+
+local corner1 = Instance.new("UICorner")
+corner1.CornerRadius = UDim.new(0, 8)
+corner1.Parent = countdownBtn
+
+-- Label (mitte)
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(0, 120, 0, 50)
+label.Position = UDim2.new(0, 160, 0, 0)
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.fromRGB(255, 255, 255)
+label.TextScaled = true
+label.Font = Enum.Font.Gotham
+label.Text = "Leave at 2s?"
+label.Parent = container
+
+-- Yes Button
+local yesBtn = Instance.new("TextButton")
+yesBtn.Size = UDim2.new(0, 60, 0, 50)
+yesBtn.Position = UDim2.new(0, 290, 0, 0)
+yesBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+yesBtn.TextColor3 = Color3.fromRGB(100, 255, 100)
+yesBtn.TextScaled = true
+yesBtn.Font = Enum.Font.GothamBold
+yesBtn.Text = "Yes"
+yesBtn.Parent = container
+
+local corner2 = Instance.new("UICorner")
+corner2.CornerRadius = UDim.new(0, 8)
+corner2.Parent = yesBtn
+
+-- No Button
+local noBtn = Instance.new("TextButton")
+noBtn.Size = UDim2.new(0, 60, 0, 50)
+noBtn.Position = UDim2.new(0, 360, 0, 0)
+noBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+noBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+noBtn.TextScaled = true
+noBtn.Font = Enum.Font.GothamBold
+noBtn.Text = "No"
+noBtn.Parent = container
+
+local corner3 = Instance.new("UICorner")
+corner3.CornerRadius = UDim.new(0, 8)
+corner3.Parent = noBtn
+
+-- Button Funktionen
+local function updateButtons()
+    if instantLeave then
+        yesBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        noBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    else
+        yesBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        noBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+    end
+end
+
+yesBtn.MouseButton1Click:Connect(function()
+    instantLeave = true
+    updateButtons()
+    print("✅ Instant Leave AN")
+end)
+
+noBtn.MouseButton1Click:Connect(function()
+    instantLeave = false
+    updateButtons()
+    print("❌ Instant Leave AUS")
+end)
+
+updateButtons()
+
+-- Plot finden
+local function getMyPlot()
+    local char = LP.Character
+    if not char then return nil end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+    
+    local plots = Workspace:FindFirstChild("Plots")
+    if not plots then return nil end
+    
+    local closest, closestDist = nil, math.huge
+    
+    for _, plot in pairs(plots:GetChildren()) do
+        if plot:IsA("Model") then
+            local mainRoot = plot:FindFirstChild("MainRoot")
+            if mainRoot then
+                local dist = (mainRoot.Position - root.Position).Magnitude
+                if dist < closestDist then
+                    closestDist = dist
+                    closest = plot
+                end
+            end
+        end
+    end
+    
+    return closest
+end
+
+-- Countdown holen
+local function getCountdown()
+    local plot = getMyPlot()
+    if not plot then return nil, "Kein Plot" end
+    
+    local purchases = plot:FindFirstChild("Purchases")
+    if not purchases then return nil, "..." end
+    
+    for _, plotBlock in pairs(purchases:GetChildren()) do
+        if plotBlock.Name == "PlotBlock" then
+            local main = plotBlock:FindFirstChild("Main")
+            if main then
+                local billboard = main:FindFirstChildOfClass("BillboardGui")
+                if billboard then
+                    local remaining = billboard:FindFirstChild("RemainingTime")
+                    if remaining and remaining.Text ~= "" then
+                        local text = remaining.Text
+                        local seconds = tonumber(text:match("%d+"))
+                        
+                        if text == "0s" then
+                            return 0, "✅ Bereit!"
+                        else
+                            return seconds, "⏱️ " .. text
+                        end
+                    end
+                end
+            end
+        end
+    end
+    
+    return 0, "✅ Bereit!"
+end
+
+-- Live updaten + Leave check
+RunService.Heartbeat:Connect(function()
+    local seconds, text = getCountdown()
+    countdownBtn.Text = text
+    
+    -- Instant leave bei 2 Sekunden
+    if instantLeave and seconds and seconds <= 2 and seconds > 0 then
+        instantLeave = false -- Nur 1x
+        print("🚀 Leaving...")
+        TeleportService:Teleport(game.PlaceId, LP)
+    end
+end)
+
+print("✅ Countdown + Instant Leave GUI aktiv")
